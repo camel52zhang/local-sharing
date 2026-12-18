@@ -34,10 +34,21 @@ fn main() {
             None,
         ))
         .setup(|app| {
-            // 1) 探测空闲端口（系统分配，避免 8080 冲突）
-            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let port = listener.local_addr().unwrap().port();
-            drop(listener);
+            // 1) 探测空闲端口：默认 38080，被占依次顺延 38081~38085
+            //    （与安卓端 ReceiverService 的候选区间一致，两端连接地址可预期）。
+            //    用 0.0.0.0 绑定探测而非 127.0.0.1，避免「回环空闲但 LAN 口被占」的假阳性；
+            //    探测完即 drop，node sidecar 随后重新绑定（TOCTOU 窗口毫秒级，与原随机探测同级别）。
+            let port: u16 = (38080..=38085)
+                .find(|p| std::net::TcpListener::bind(("0.0.0.0", *p)).is_ok())
+                .unwrap_or_else(|| {
+                    // 固定区间全部被占：回退系统随机分配，保证应用永远能起来
+                    // （LAN 可能不可达，但本机功能不受损）
+                    eprintln!("警告: 38080~38085 全部被占用，回退随机端口，局域网设备可能无法连接");
+                    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+                    let p = listener.local_addr().unwrap().port();
+                    drop(listener);
+                    p
+                });
 
             // 2) 数据目录（绝对路径，避免落进安装/资源目录）
             let data_dir = dirs::data_local_dir().unwrap().join("local-sharing");

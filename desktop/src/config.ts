@@ -36,7 +36,7 @@ try {
 }
 
 export const config = {
-  port: intEnv('PORT', 8080),
+  port: intEnv('PORT', 38080), // 与生产侧 main.rs 的固定候选区间起点对齐（无 PORT env 的开发场景）
   host: required('HOST', '0.0.0.0'),
   deviceName: required('DEVICE_NAME', 'My Computer'),
   shareCode: process.env['SHARE_CODE'] || '',
