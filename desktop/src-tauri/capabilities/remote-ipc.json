@@ -5,5 +5,9 @@
   "remote": {
     "urls": ["http://127.0.0.1:*", "http://localhost:*"]
   },
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "allow-check-update",
+    "allow-install-update"
+  ]
 }
