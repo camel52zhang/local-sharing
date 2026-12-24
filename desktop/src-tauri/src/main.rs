@@ -14,6 +14,8 @@ use tauri::{
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 
+mod job;
+
 /// sidecar 子进程句柄，存到托管状态里，退出时 kill 释放端口。
 type ChildStore = Mutex<Option<tauri_plugin_shell::process::CommandChild>>;
 
@@ -58,6 +60,13 @@ fn main() {
             // 2) 数据目录（绝对路径，避免落进安装/资源目录）
             let data_dir = dirs::data_local_dir().unwrap().join("local-sharing");
             std::fs::create_dir_all(&data_dir).unwrap();
+
+            // 启动 sidecar 之前：把主进程自身加入 KILL_ON_JOB_CLOSE Job（Windows）：
+            // sidecar 及任何孙进程自动继承 Job 成员身份，主进程被 taskkill /F 强杀或崩溃时
+            // 由 OS 兜底回收，避免孤儿 node.exe 锁住安装目录文件与 38080 端口。
+            // 失败仅警告不阻断启动；正常退出下面仍保留 child.kill() 清理路径。
+            #[cfg(windows)]
+            job::bind_current_process_to_job();
 
             // 3) 启动 Node sidecar（dist/index.js + node_modules 已在 resources/server）
             let resource_dir = app.path().resource_dir().unwrap();
