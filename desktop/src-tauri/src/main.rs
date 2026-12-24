@@ -243,8 +243,10 @@ struct UpdateInfo {
 async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
     use tauri_plugin_updater::UpdaterExt;
     let current_version = app.package_info().version.to_string();
+    // updater 2.12.0：check() 定义在 Updater 上（UpdaterExt::updater() = updater_builder().build()）
     let update = app
-        .updater_builder()
+        .updater()
+        .map_err(|e| e.to_string())?
         .check()
         .await
         .map_err(|e| e.to_string())?;
@@ -267,8 +269,10 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
 #[tauri::command]
 async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
+    // updater 2.12.0：check() 定义在 Updater 上（同 check_update）
     let update = app
-        .updater_builder()
+        .updater()
+        .map_err(|e| e.to_string())?
         .check()
         .await
         .map_err(|e| e.to_string())?

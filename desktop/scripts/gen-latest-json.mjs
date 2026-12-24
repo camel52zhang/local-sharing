@@ -22,6 +22,27 @@ let sigPath = argOf('--sig');
 const tag = argOf('--tag');
 const outPath = argOf('--out');
 
+// 防御：拒绝静默取第一个/写错文件，以下情况直接报错退出：
+// 1) 参数含未展开的 '*' / '?'（CI bash glob 无匹配时按字面传入）
+// 2) --exe/--sig 重复出现
+// 3) 出现未知或多余的裸位置参数（glob 展开出多个匹配时，--exe 后会跟多个路径）
+const FLAGS = ['--exe', '--sig', '--tag', '--out'];
+if (args.filter((a) => a === '--exe').length > 1 || args.filter((a) => a === '--sig').length > 1) {
+  console.error('[gen-latest-json] --exe/--sig 参数重复出现，拒绝处理（可能 glob 展开出多个匹配）');
+  process.exit(1);
+}
+for (let i = 0; i < args.length; i++) {
+  if (FLAGS.includes(args[i])) { i++; continue; } // 跳过 flag 值
+  console.error(`[gen-latest-json] 出现无法识别的多余参数「${args[i]}」，拒绝处理（--exe 应为 shell 展开后的唯一文件路径）`);
+  process.exit(1);
+}
+for (const [name, v] of [['--exe', exePath], ['--sig', sigPath]]) {
+  if (v && (v.includes('*') || v.includes('?'))) {
+    console.error(`[gen-latest-json] ${name} 参数含未展开的通配符「${v}」，拒绝处理（glob 应由调用方 shell 展开为唯一文件）`);
+    process.exit(1);
+  }
+}
+
 for (const [name, v] of [['--exe', exePath], ['--tag', tag], ['--out', outPath]]) {
   if (!v) {
     console.error(`[gen-latest-json] 缺少必需参数 ${name}`);

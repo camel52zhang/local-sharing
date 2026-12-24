@@ -118,24 +118,32 @@ async function loadSettings() {
 // Rust 侧自定义 command（check_update/install_update），经 window.__TAURI__.core.invoke 调用；
 // 浏览器/手机端无 __TAURI__ 注入，入口守卫直接提示。
 function errMsg(e) { return (e && e.message) ? e.message : String(e); }
+// 防抖守卫：'' 空闲 / 'checking' 检查中 / 'installing' 下载安装中，期间重复点击直接忽略
+let updateState = '';
 function checkUpdate() {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) { toast('请在桌面应用内使用', false); return; }
+  if (updateState) return;
+  updateState = 'checking';
   toast('正在检查更新…', true);
   invoke('check_update')
     .then((r) => {
       if (r && r.available) {
-        // Rust 侧 install_update 安装完成后会自动重启进程
         if (confirm(`发现新版本 v${r.version}（当前 v${r.current_version}），立即下载并安装？`)) {
+          // Rust 侧 install_update 安装完成后会自动重启进程
+          updateState = 'installing';
           invoke('install_update')
             .then(() => toast('更新已安装，应用即将重启…', true))
-            .catch((e) => toast('安装更新失败：' + errMsg(e), false));
+            .catch((e) => { updateState = ''; toast('安装更新失败：' + errMsg(e), false); });
+        } else {
+          updateState = '';
         }
       } else {
+        updateState = '';
         toast(`当前已是最新版本 v${r.current_version}`, true);
       }
     })
-    .catch((e) => toast('检查更新失败：' + errMsg(e), false));
+    .catch((e) => { updateState = ''; toast('检查更新失败：' + errMsg(e), false); });
 }
 $('#checkUpdateBtn').onclick = checkUpdate;
 
