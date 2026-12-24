@@ -33,6 +33,11 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        // 手动「检查更新」：tauri-plugin-updater，更新源为 GitHub Release 的 latest.json
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        // 自定义 command 对所有窗口/webview 开放；远程页面（http://127.0.0.1 动态端口）
+        // 的 IPC 访问由 capabilities/remote-ipc.json 的 remote.urls（URLPattern 端口通配 :*）授予
+        .invoke_handler(tauri::generate_handler![check_update, install_update])
         .setup(|app| {
             // 1) 探测空闲端口：默认 38080，被占依次顺延 38081~38085
             //    （与安卓端 ReceiverService 的候选区间一致，两端连接地址可预期）。
@@ -217,4 +222,62 @@ fn main() {
         }
         _ => {}
     });
+}
+
+// ---- 手动检查更新（tauri-plugin-updater）----
+// 前端通过 window.__TAURI__.core.invoke 调用（app.withGlobalTauri 已开启）。
+// 仅手动触发，不做启动自动检查；更新源为 GitHub Release 的 latest.json。
+
+#[derive(serde::Serialize)]
+struct UpdateInfo {
+    available: bool,
+    /// 新版本号（latest.json 的 version，内部 semver）
+    version: String,
+    /// 当前运行版本的内部 semver（与 latest.json 同源）
+    current_version: String,
+    /// 更新说明（latest.json 的 notes）
+    notes: String,
+}
+
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let current_version = app.package_info().version.to_string();
+    let update = app
+        .updater_builder()
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(match update {
+        Some(update) => UpdateInfo {
+            available: true,
+            version: update.version.clone(),
+            current_version,
+            notes: update.body.clone().unwrap_or_default(),
+        },
+        None => UpdateInfo {
+            available: false,
+            version: current_version.clone(),
+            current_version,
+            notes: String::new(),
+        },
+    })
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app
+        .updater_builder()
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "当前已是最新版本，无需安装更新".to_string())?;
+    // passive 模式（tauri.conf.json updater.windows.installMode）自带进度条，无需自绘
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    // app.restart() 返回 !（不返回值），进程重启后不会执行到这里
+    app.restart()
 }

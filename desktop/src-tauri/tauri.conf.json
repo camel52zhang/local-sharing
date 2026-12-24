@@ -17,7 +17,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "app"],
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "externalBin": ["binaries/node"],
     "windows": {
       "nsis": { "installMode": "currentUser" },
@@ -30,6 +30,11 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
   },
   "plugins": {
-    "shell": { "open": true }
+    "shell": { "open": true },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU0NzFGMTRERTY2RUIzQkMKUldTOHMyN21UZkZ4NU9CdWpnamxLVFRoTnk4SzFKK2dZODF3WEZvT3hjY1I2R0VUb3lVazlIVXoK",
+      "endpoints": ["https://github.com/camel52zhang/local-sharing/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

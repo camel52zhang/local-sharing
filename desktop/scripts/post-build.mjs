@@ -34,3 +34,14 @@ if (!built) {
 const newName = `local-sharing_${display}_x64-setup.exe`;
 fs.renameSync(path.join(nsisDir, built), path.join(nsisDir, newName));
 console.log(`[post-build] ${built} -> ${newName}（内部 ${built.match(/[\d.]+/)[0]} 同源映射）`);
+
+// updater 签名文件（createUpdaterArtifacts=true + TAURI_SIGNING_PRIVATE_KEY 时由 tauri build 生成）
+// 与 exe 同步重命名；本地无签名 key 的构建没有 .sig，警告但不失败
+const builtSig = `${built}.sig`;
+if (fs.existsSync(path.join(nsisDir, builtSig))) {
+  const newSigName = `${newName}.sig`;
+  fs.renameSync(path.join(nsisDir, builtSig), path.join(nsisDir, newSigName));
+  console.log(`[post-build] ${builtSig} -> ${newSigName}`);
+} else {
+  console.warn(`[post-build] 警告: 未找到 ${builtSig}（本地无签名 key 的构建场景，跳过重命名）`);
+}

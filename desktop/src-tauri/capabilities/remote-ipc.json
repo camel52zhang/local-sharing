@@ -1,0 +1,9 @@
+{
+  "identifier": "remote-ipc",
+  "description": "Allow the local node-server UI (http://127.0.0.1 dynamic port) to invoke app commands. remote.urls uses URLPattern port wildcard ':*' (supported by Tauri v2 / urlpattern crate), which covers the whole 38080~38085 dynamic port range plus the random fallback port.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*", "http://localhost:*"]
+  },
+  "permissions": ["core:default"]
+}
